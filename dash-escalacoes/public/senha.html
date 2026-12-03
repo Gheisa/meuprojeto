@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Escalações – Trocar senha</title><link rel="stylesheet" href="/login.css"></head>
+<body><main class="box">
+<img src="/logo.png" alt="Senior Noroeste Paulista" class="logo">
+<h1>Trocar senha</h1>
+<p class="sub" id="sub">Escolha uma nova senha.</p>
+<form id="form">
+<input type="text" id="usuario" autocomplete="username" hidden>
+<label for="atual">Senha atual</label>
+<input id="atual" type="password" autocomplete="current-password" required autofocus>
+<label for="nova" class="esp">Nova senha</label>
+<input id="nova" type="password" autocomplete="new-password" required minlength="8">
+<label for="conf" class="esp">Repita a nova senha</label>
+<input id="conf" type="password" autocomplete="new-password" required minlength="8">
+<p class="dica">Mínimo de 8 caracteres, com letras e números.</p>
+<button type="submit">Salvar nova senha</button>
+</form>
+<p id="msg" class="msg"></p>
+<p class="dica links"><a href="/" id="voltar">Voltar ao dashboard</a><a href="/logout">Sair</a></p>
+<script src="/senha.js"></script>
+</main></body></html>

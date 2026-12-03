@@ -6,3 +6,5 @@ label{font-size:13px;color:#606062;display:block;margin-bottom:6px}
 input{width:100%;box-sizing:border-box;padding:10px;border:1px solid #C8D6D5;border-radius:6px;font-size:15px}
 button{margin-top:16px;width:100%;padding:11px;border:0;border-radius:6px;background:#00AA9E;color:#fff;font-size:15px;font-weight:bold;cursor:pointer}
 button:hover{background:#007A70}.msg{color:#B00020;font-size:13px;min-height:16px;margin:12px 0 0}
+.esp{margin-top:14px}.ok{color:#2E7D32}.dica{font-size:12px;color:#606062;margin:8px 0 0}
+.links{display:flex;gap:16px;margin-top:18px}.links a{color:#007A70}

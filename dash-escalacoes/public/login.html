@@ -6,8 +6,10 @@
 <h1>Dashboard de Escalações</h1>
 <p class="sub">Acesso restrito – Operações</p>
 <form method="post" action="/login">
-<label for="senha">Senha</label>
-<input id="senha" name="senha" type="password" autocomplete="current-password" required autofocus>
+<label for="usuario">Usuário</label>
+<input id="usuario" name="usuario" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
+<label for="senha" class="esp">Senha</label>
+<input id="senha" name="senha" type="password" autocomplete="current-password" required>
 <button type="submit">Entrar</button>
 </form>
 <p id="msg" class="msg"></p>

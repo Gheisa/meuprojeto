@@ -11,8 +11,22 @@ Site com senha que busca sozinho, na API do Movidesk, os tickets com o campo **S
 - O servidor consulta o Movidesk a cada 2 minutos (`/tickets`, ajustável em `REFRESH_MINUTES`) e a cada hora (`/tickets/past`), e guarda o resultado. As telas leem esse resultado a cada 30 segundos e ao voltar para a aba. O botão **⟳ Atualizar dados** força uma busca na hora (no máximo 1 por minuto).
 - As chamadas à API ficam espaçadas em pelo menos 6,5 s (`MOVIDESK_MIN_GAP_MS`) para respeitar o limite de ~10 requisições/minuto; se mesmo assim vier 429, o servidor espera o `Retry-After` e tenta de novo.
 - Se uma busca falhar, as telas continuam com os últimos dados e mostram o motivo no topo (ex.: token inválido). `/saude` responde 200/503 para monitoramento.
-- Acesso por **senha única** (`DASH_PASSWORD`). Sessão de 12 horas. Após 8 senhas erradas, o IP fica bloqueado por 15 minutos.
+- Acesso com **usuário e senha** (veja *Login e usuários* abaixo).
 - Sem dependências externas: só Node.js 20 ou superior.
+
+## Login e usuários
+
+- Na **primeira vez** que o dashboard sobe, ele cria o administrador com `ADMIN_USER` (padrão `admin`) e `ADMIN_PASSWORD` do `.env`. Depois disso, essa senha do `.env` é ignorada: troque pelo link **Trocar senha**.
+- O administrador cadastra as pessoas na aba **Usuários**, com usuário, nome, perfil e uma **senha provisória**. A pessoa é obrigada a trocá-la no primeiro acesso.
+- **Perfis:** *Usuário* só consulta o dashboard. *Administrador* também gerencia usuários (redefinir senha, promover/rebaixar, desativar, excluir).
+- **Proteções:**
+  - Não é possível desativar, rebaixar ou excluir o último administrador ativo, nem a si mesmo.
+  - Senhas têm no mínimo 8 caracteres, com letras e números, e são guardadas criptografadas (scrypt) em `dados/usuarios.json`, nunca em texto puro.
+  - Sessão de 12 horas, em cookie `HttpOnly`/`SameSite=Strict` assinado. Ao desativar um usuário ou trocar/redefinir a senha, as sessões abertas dele caem na hora.
+  - Bloqueio de 15 minutos após 5 senhas erradas no mesmo usuário ou 10 no mesmo IP.
+  - Logins, falhas e alterações de usuários ficam registrados no log do servidor.
+- **Esqueceu a senha do admin?** No servidor, rode `npm run redefinir-admin` (ou `npm run redefinir-admin -- nome.do.usuario`). O comando mostra uma senha provisória. Depois reinicie o dashboard.
+- **Backup:** guarde a pasta `dados/` (usuários e chave das sessões). No Docker ela é um volume: use `-v escalacoes-dados:/app/dados`.
 
 ## Regras de cálculo
 
@@ -33,17 +47,18 @@ Site com senha que busca sozinho, na API do Movidesk, os tickets com o campo **S
 4. Dê dois cliques em **Abrir Dashboard (Windows).bat** (ou **(Mac).command**). No primeiro uso abre o Bloco de Notas: cole o token do Movidesk, salve, feche e clique no atalho de novo.
 5. O navegador abre em http://localhost:3000. Os dados se atualizam sozinhos a cada 2 minutos; use **⟳ Atualizar dados** para buscar na hora (no máximo uma vez por minuto). Deixe a janela preta aberta enquanto usa; para encerrar, feche-a.
 
-No modo local não há senha: o dashboard só aceita conexões do próprio computador.
+No modo local não há login: o dashboard só aceita conexões do próprio computador. Para exigir login mesmo assim, preencha `ADMIN_PASSWORD` no `.env`.
 
 ## Instalação em servidor (para a TI)
 
 1. Gere um **token próprio** para o dashboard no Movidesk (Configurações da conta → Token da API), de preferência ligado a um usuário só de leitura.
-2. Copie `.env.exemplo` para `.env` e preencha `MOVIDESK_TOKEN`, `DASH_PASSWORD`, `SESSION_SECRET` e `MOVIDESK_TICKET_URL`.
+2. Copie `.env.exemplo` para `.env` e preencha `MOVIDESK_TOKEN`, `ADMIN_PASSWORD` e `MOVIDESK_TICKET_URL`.
 3. Teste a conexão: `npm run testar`.
-4. Rode com Node.js 20+: `npm start` — ou com Docker: `docker build -t escalacoes . && docker run -d --env-file .env -p 3000:3000 escalacoes`.
-5. Publique atrás de **HTTPS** (proxy reverso, Azure App Service, Render, servidor interno etc.) e mantenha `COOKIE_SECURE=1`.
+4. Rode com Node.js 20+: `npm start` — ou com Docker: `docker build -t escalacoes . && docker run -d --env-file .env -v escalacoes-dados:/app/dados -p 3000:3000 escalacoes`.
+5. Publique atrás de **HTTPS** (proxy reverso, Azure App Service, Render, servidor interno etc.), mantenha `COOKIE_SECURE=1` e use `TRUST_PROXY=1`. Se for usar só `http://` na rede interna, coloque `COOKIE_SECURE=0`; sem isso o login não funciona.
+6. Entre com o usuário `admin` e cadastre a equipe na aba **Usuários**.
 
-Para ver as telas sem o Movidesk: `npm run exemplo` (funciona também no Windows) e acesse http://localhost:3000 com a senha `teste`.
+Para ver as telas sem o Movidesk: `npm run exemplo` (funciona também no Windows) e acesse http://localhost:3000 com o usuário `admin` e a senha `teste123`.
 
 ## Manutenção
 

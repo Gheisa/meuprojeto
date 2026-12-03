@@ -149,10 +149,10 @@ async function carregar() {
   try {
     const r = await fetch('/api/dados', { cache: 'no-store' });
     if (r.status === 401) { location.href = '/login'; return; }
+    if (r.status === 403) { location.href = '/senha'; return; }
     DATA = await r.json();
   } catch (e) { $('aviso').textContent = 'Sem conexão com o servidor do dashboard. Tentando de novo em 30 segundos.'; $('aviso').classList.remove('hide'); return; }
   const at = DATA.atualizadoEm ? new Date(DATA.atualizadoEm).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : 'ainda não atualizado';
-  $('sair').classList.toggle('hide', !!DATA.local);
   $('upd').textContent = `Dados do Movidesk de ${at} · ${DATA.intervaloMin ? (DATA.atualizando ? 'buscando no Movidesk agora… · ' : '') + 'atualiza sozinho a cada ' + DATA.intervaloMin + ' min' : 'atualização pelo botão'} · ${DATA.tickets.length} tickets com escalação` + (DATA.mock ? ' · DADOS DE EXEMPLO' : '');
   const avisos = [];
   if (DATA.erro) avisos.push('Última consulta ao Movidesk falhou: ' + DATA.erro + '. Exibindo os últimos dados obtidos.');
@@ -183,5 +183,60 @@ $('btnAtualizar').addEventListener('click', async () => {
     await carregar();
   } finally { b.disabled = false; b.textContent = '⟳ Atualizar dados'; }
 });
+// ---------- Usuário logado e administração ----------
+let EU = null;
+const api = async (url, opt = {}) => {
+  const r = await fetch(url, { cache: 'no-store', ...opt, headers: opt.body ? { 'Content-Type': 'application/json' } : {} });
+  if (r.status === 401) { location.href = '/login'; throw new Error('sessão'); }
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.erro || 'Falha na operação.'); return j;
+};
+function msgUsu(t, ok) { const m = $('msgUsu'); m.textContent = t; m.className = 'msgusu ' + (ok ? 'ok' : 'erro'); }
+const dataHora = iso => iso ? new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }) : 'nunca';
+function senhaAleatoria() {
+  const c = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ'; const n = '23456789'; const b = crypto.getRandomValues(new Uint32Array(10));
+  let s = ''; for (let i = 0; i < 10; i++) s += (i % 3 === 2 ? n : c)[b[i] % (i % 3 === 2 ? n : c).length]; return s;
+}
+async function carregarUsuarios() {
+  const lista = await api('/api/usuarios'); const tb = $('tUsuarios').tBodies[0]; tb.replaceChildren();
+  for (const u of lista) {
+    const acoes = el('span', null, 'acoes');
+    const bt = (txt, fn, cls) => { const b = el('button', txt, cls || ''); b.type = 'button'; b.addEventListener('click', fn); acoes.appendChild(b); };
+    const eu = u.usuario === EU.usuario;
+    bt('Redefinir senha', async () => {
+      const s = senhaAleatoria();
+      if (!confirm(`Redefinir a senha de ${u.nome}?\nA nova senha provisória será: ${s}\n\nAnote e passe para a pessoa; ela troca no próximo acesso.`)) return;
+      try { await api('/api/usuarios/' + encodeURIComponent(u.usuario), { method: 'PATCH', body: JSON.stringify({ senha: s }) }); msgUsu(`Senha de ${u.usuario} redefinida. Provisória: ${s}`, true); carregarUsuarios(); } catch (e) { msgUsu(e.message); }
+    });
+    if (!eu) {
+      bt(u.papel === 'admin' ? 'Tornar usuário' : 'Tornar admin', async () => {
+        try { await api('/api/usuarios/' + encodeURIComponent(u.usuario), { method: 'PATCH', body: JSON.stringify({ papel: u.papel === 'admin' ? 'usuario' : 'admin' }) }); msgUsu(`Perfil de ${u.usuario} alterado.`, true); carregarUsuarios(); } catch (e) { msgUsu(e.message); }
+      });
+      bt(u.ativo ? 'Desativar' : 'Reativar', async () => {
+        try { await api('/api/usuarios/' + encodeURIComponent(u.usuario), { method: 'PATCH', body: JSON.stringify({ ativo: !u.ativo }) }); msgUsu(`${u.usuario} ${u.ativo ? 'desativado' : 'reativado'}.`, true); carregarUsuarios(); } catch (e) { msgUsu(e.message); }
+      });
+      bt('Excluir', async () => {
+        if (!confirm(`Excluir o usuário ${u.usuario} (${u.nome})? Essa ação não pode ser desfeita.`)) return;
+        try { await api('/api/usuarios/' + encodeURIComponent(u.usuario), { method: 'DELETE' }); msgUsu(`${u.usuario} excluído.`, true); carregarUsuarios(); } catch (e) { msgUsu(e.message); }
+      }, 'perigo');
+    }
+    const sit = el('span'); sit.appendChild(tag(u.ativo ? 'Ativo' : 'Desativado', u.ativo ? 'ativo' : 'inativo'));
+    if (u.trocarSenha) { sit.appendChild(document.createTextNode(' ')); sit.appendChild(tag('Senha provisória', 'desat')); }
+    row(tb, [u.usuario + (eu ? ' (você)' : ''), u.nome, tag(u.papel === 'admin' ? 'Administrador' : 'Usuário', u.papel === 'admin' ? 'admin' : 'aberta'), sit, dataHora(u.ultimoAcesso), acoes]);
+  }
+}
+$('btnGerar').addEventListener('click', () => { $('nSenha').value = senhaAleatoria(); });
+$('formNovo').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const body = { usuario: $('nUsuario').value.trim().toLowerCase(), nome: $('nNome').value.trim(), papel: $('nPapel').value, senha: $('nSenha').value };
+  try { await api('/api/usuarios', { method: 'POST', body: JSON.stringify(body) }); msgUsu(`Usuário ${body.usuario} cadastrado. Senha provisória: ${body.senha}`, true); $('formNovo').reset(); carregarUsuarios(); }
+  catch (e) { msgUsu(e.message); }
+});
+$('tabUsuarios').addEventListener('click', () => carregarUsuarios().catch(e => msgUsu(e.message)));
+api('/api/eu').then(eu => {
+  EU = eu; if (eu.local) return;
+  $('quemNome').textContent = eu.nome; $('quem').classList.remove('hide');
+  $('tabUsuarios').classList.toggle('hide', eu.papel !== 'admin');
+}).catch(() => {});
+
 carregar(); setInterval(carregar, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) carregar(); });

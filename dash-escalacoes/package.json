@@ -1,2 +1,16 @@
-{ "name": "dashboard-escalacoes", "version": "1.1.0", "private": true, "description": "Dashboard de Escalações – Movidesk", "main": "server.js",
-  "scripts": { "start": "node --env-file=.env server.js", "testar": "node --env-file=.env testar-conexao.js", "exemplo": "node server.js --exemplo" }, "engines": { "node": ">=20.6" } }
+{
+  "name": "dashboard-escalacoes",
+  "version": "1.2.0",
+  "private": true,
+  "description": "Dashboard de Escalações – Movidesk",
+  "main": "server.js",
+  "scripts": {
+    "start": "node --env-file=.env server.js",
+    "testar": "node --env-file=.env testar-conexao.js",
+    "exemplo": "node server.js --exemplo",
+    "redefinir-admin": "node redefinir-admin.js"
+  },
+  "engines": {
+    "node": ">=20.6"
+  }
+}

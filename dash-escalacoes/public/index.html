@@ -13,7 +13,8 @@
     <button id="btnAtualizar" class="tab atual">⟳ Atualizar dados</button>
     <button class="tab on" data-tab="acomp">Acompanhamento</button>
     <button class="tab" data-tab="fech">Fechamento do mês</button>
-    <a href="/logout" class="sair" id="sair">Sair</a>
+    <button class="tab hide" data-tab="usuarios" id="tabUsuarios">Usuários</button>
+    <span class="quem hide" id="quem"><span id="quemNome"></span> · <a href="/senha">Trocar senha</a> · <a href="/logout">Sair</a></span>
   </nav>
 </header>
 <div id="aviso" class="aviso hide"></div>
@@ -80,6 +81,26 @@
   <div class="card">
     <h3>Escalações do mês <small>escaladas ou concluídas no mês, e as que ficaram em aberto</small></h3>
     <div class="tw"><table id="tMLista"><thead><tr><th>Ticket</th><th>Assunto</th><th>Cliente</th><th>Responsável</th><th>Prioridade</th><th>Escalado em</th><th>Concluído em</th><th>D.u.</th><th>Resultado</th></tr></thead><tbody></tbody></table></div>
+  </div>
+</section>
+
+<!-- ===== USUÁRIOS (só admin) ===== -->
+<section id="usuarios" class="view hide">
+  <div class="card">
+    <h3>Novo usuário <small>a pessoa troca a senha provisória no primeiro acesso</small></h3>
+    <form id="formNovo" class="filtros form-usuario" autocomplete="off">
+      <label>Usuário (login) <input id="nUsuario" required pattern="[a-z0-9._\-]{3,40}" title="3 a 40 letras minúsculas, números, ponto, hífen ou sublinhado" placeholder="ex.: maria.souza"></label>
+      <label>Nome <input id="nNome" required maxlength="80" placeholder="Maria Souza"></label>
+      <label>Perfil <select id="nPapel"><option value="usuario">Usuário (só consulta)</option><option value="admin">Administrador</option></select></label>
+      <label>Senha provisória <input id="nSenha" type="text" required minlength="8" autocomplete="off"></label>
+      <button type="button" class="btn sec" id="btnGerar">Gerar senha</button>
+      <button type="submit" class="btn">Cadastrar</button>
+    </form>
+    <p id="msgUsu" class="msgusu"></p>
+  </div>
+  <div class="card">
+    <h3>Usuários cadastrados</h3>
+    <div class="tw"><table id="tUsuarios"><thead><tr><th>Usuário</th><th>Nome</th><th>Perfil</th><th>Situação</th><th>Último acesso</th><th>Ações</th></tr></thead><tbody></tbody></table></div>
   </div>
 </section>
 </main>
