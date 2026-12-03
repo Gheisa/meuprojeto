@@ -1,0 +1,52 @@
+# Dashboard de Escalações – Movidesk
+
+Site com senha que busca sozinho, na API do Movidesk, os tickets com o campo **Status da escalação** preenchido e mostra:
+
+- **Acompanhamento** (tempo real): escalações em aberto, vencidas, que vencem hoje, desatualizadas, concluídas e % no SLA do mês, gráficos por prioridade, situação e cliente, lista ordenada por risco e um quadro de **qualidade dos dados** (campos de escalação vazios ou inconsistentes).
+- **Fechamento do mês**: escaladas, concluídas, dentro/fora do SLA, tempo médio em dias úteis, em aberto no fim do mês, quebras por prioridade, cliente, responsável e equipe, lista do mês, **exportação CSV** (abre no Excel) e **Imprimir/PDF**.
+
+## Como funciona
+
+- O **token da API fica só no servidor** (variável de ambiente). Ele nunca vai para o navegador de quem acessa.
+- O servidor consulta o Movidesk a cada 2 minutos (`/tickets`, ajustável em `REFRESH_MINUTES`) e a cada hora (`/tickets/past`), e guarda o resultado. As telas leem esse resultado a cada 30 segundos e ao voltar para a aba. O botão **⟳ Atualizar dados** força uma busca na hora (no máximo 1 por minuto).
+- As chamadas à API ficam espaçadas em pelo menos 6,5 s (`MOVIDESK_MIN_GAP_MS`) para respeitar o limite de ~10 requisições/minuto; se mesmo assim vier 429, o servidor espera o `Retry-After` e tenta de novo.
+- Se uma busca falhar, as telas continuam com os últimos dados e mostram o motivo no topo (ex.: token inválido). `/saude` responde 200/503 para monitoramento.
+- Acesso por **senha única** (`DASH_PASSWORD`). Sessão de 12 horas. Após 8 senhas erradas, o IP fica bloqueado por 15 minutos.
+- Sem dependências externas: só Node.js 20 ou superior.
+
+## Regras de cálculo
+
+| Item | Regra |
+|---|---|
+| SLA | Lido do texto da Prioridade, ex.: "Urgente (1 d.u.)" = 1 dia útil. Sem número no texto: Urgente 1, Média/Alta 3, Baixa/Normal 5. |
+| Prazo | Data da escalação + SLA em dias úteis (fins de semana e `feriados.json` não contam). |
+| Status | Normalizado pelo final do texto: "Resolvida"/"Concluída" = concluída; "Em andamento"; "Aguardando fábrica"; "Aguardando cliente". Funciona com hífen ou travessão. |
+| Dentro / fora do SLA | Concluída: dias úteis entre Data da escalação e Data de conclusão ≤ SLA. |
+| Vencida / vence hoje / no prazo | Em aberto: compara o prazo com a data de hoje (horário de Brasília). |
+| Desatualizada | Em aberto sem trâmite interno dentro da cadência: Urgente 1 d.u., Média 2 d.u., Baixa 5 d.u. Se a API não devolver os trâmites, usa a última atualização do ticket (o aviso aparece no topo). |
+
+## Rodar no seu computador (modo local, com botão "Atualizar dados")
+
+1. Instale o **Node.js LTS** (https://nodejs.org) – uma vez só.
+2. Descompacte esta pasta num lugar seu (ex.: Documentos). Não coloque em pasta compartilhada nem sincronizada com a equipe.
+3. (Opcional) Teste a conexão: `npm run testar`. Ele confere o token, os IDs dos campos e se a API devolve os trâmites.
+4. Dê dois cliques em **Abrir Dashboard (Windows).bat** (ou **(Mac).command**). No primeiro uso abre o Bloco de Notas: cole o token do Movidesk, salve, feche e clique no atalho de novo.
+5. O navegador abre em http://localhost:3000. Os dados se atualizam sozinhos a cada 2 minutos; use **⟳ Atualizar dados** para buscar na hora (no máximo uma vez por minuto). Deixe a janela preta aberta enquanto usa; para encerrar, feche-a.
+
+No modo local não há senha: o dashboard só aceita conexões do próprio computador.
+
+## Instalação em servidor (para a TI)
+
+1. Gere um **token próprio** para o dashboard no Movidesk (Configurações da conta → Token da API), de preferência ligado a um usuário só de leitura.
+2. Copie `.env.exemplo` para `.env` e preencha `MOVIDESK_TOKEN`, `DASH_PASSWORD`, `SESSION_SECRET` e `MOVIDESK_TICKET_URL`.
+3. Teste a conexão: `npm run testar`.
+4. Rode com Node.js 20+: `npm start` — ou com Docker: `docker build -t escalacoes . && docker run -d --env-file .env -p 3000:3000 escalacoes`.
+5. Publique atrás de **HTTPS** (proxy reverso, Azure App Service, Render, servidor interno etc.) e mantenha `COOKIE_SECURE=1`.
+
+Para ver as telas sem o Movidesk: `npm run exemplo` (funciona também no Windows) e acesse http://localhost:3000 com a senha `teste`.
+
+## Manutenção
+
+- **Feriados**: edite `feriados.json` (inclua feriados estaduais, municipais e pontos facultativos em que a empresa não trabalha).
+- **IDs dos campos**: se os campos forem recriados no Movidesk, ajuste `FIELD_*` no `.env`.
+- **Trâmites internos**: o servidor pede as ações do ticket (`actions`). Se a API recusar em `/tickets` ou `/tickets/past`, ele segue sem elas só naquela rota.
