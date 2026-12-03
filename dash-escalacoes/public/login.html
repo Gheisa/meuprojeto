@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Escalações – Acesso</title><link rel="stylesheet" href="/login.css"></head>
+<body><main class="box">
+<img src="/logo.png" alt="Senior Noroeste Paulista" class="logo">
+<h1>Dashboard de Escalações</h1>
+<p class="sub">Acesso restrito – Operações</p>
+<form method="post" action="/login">
+<label for="usuario">Usuário</label>
+<input id="usuario" name="usuario" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
+<label for="senha" class="esp">Senha</label>
+<input id="senha" name="senha" type="password" autocomplete="current-password" required>
+<button type="submit">Entrar</button>
+</form>
+<p id="msg" class="msg"></p>
+<script src="/login.js"></script>
+</main></body></html>

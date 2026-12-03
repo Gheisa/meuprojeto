@@ -1,0 +1,4 @@
+*.zip
+.env
+dados/
+dados-exemplo/
