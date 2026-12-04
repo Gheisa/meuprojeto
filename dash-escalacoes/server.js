@@ -219,6 +219,8 @@ function payload() {
   };
 }
 
+function abrirNavegador(u) { const cmd = process.platform === 'win32' ? `start "" "${u}"` : process.platform === 'darwin' ? `open ${u}` : `xdg-open ${u}`; require('child_process').exec(cmd); }
+
 // ---------- HTTP ----------
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const SEC = { 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin',
@@ -303,10 +305,15 @@ http.createServer(async (req, res) => {
     if (rota === '/') return file(res, 'index.html');
     return file(res, rota.slice(1));
   } catch (e) { console.error('Erro na requisição:', e); if (!res.headersSent) send(res, 500, 'Erro interno'); }
+}).on('error', e => {
+  if (e.code !== 'EADDRINUSE') throw e;
+  console.log(`O dashboard já está aberto em outra janela (porta ${CFG.port}). Abrindo o navegador…`);
+  if (env.ABRIR_NAVEGADOR === '1') abrirNavegador(`http://localhost:${CFG.port}`);
+  setTimeout(() => process.exit(0), 1500);
 }).listen(CFG.port, CFG.host, () => {
   const u = `http://localhost:${CFG.port}`;
   console.log(`Dashboard de Escalações em ${u} ${CFG.mock ? '(dados de exemplo)' : ''}${CFG.local ? ' – modo local, sem login (só este computador)' : ' – login obrigatório'}`);
   console.log('Deixe esta janela aberta enquanto usa o dashboard. Para encerrar, feche-a.');
   refresh(); if (CFG.refreshMin) setInterval(refresh, CFG.refreshMin * 60000);
-  if (env.ABRIR_NAVEGADOR === '1') { const cmd = process.platform === 'win32' ? `start "" "${u}"` : process.platform === 'darwin' ? `open ${u}` : `xdg-open ${u}`; require('child_process').exec(cmd); }
+  if (env.ABRIR_NAVEGADOR === '1') abrirNavegador(u);
 });

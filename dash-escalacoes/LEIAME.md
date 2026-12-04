@@ -39,13 +39,19 @@ Site com senha que busca sozinho, na API do Movidesk, os tickets com o campo **S
 | Vencida / vence hoje / no prazo | Em aberto: compara o prazo com a data de hoje (horário de Brasília). |
 | Desatualizada | Em aberto sem trâmite interno dentro da cadência: Urgente 1 d.u., Média 2 d.u., Baixa 5 d.u. Se a API não devolver os trâmites, usa a última atualização do ticket (o aviso aparece no topo). |
 
-## Rodar no seu computador (modo local, com botão "Atualizar dados")
+## Rodar no seu computador (Windows)
 
-1. Instale o **Node.js LTS** (https://nodejs.org) – uma vez só.
-2. Descompacte esta pasta num lugar seu (ex.: Documentos). Não coloque em pasta compartilhada nem sincronizada com a equipe.
-3. (Opcional) Teste a conexão: `npm run testar`. Ele confere o token, os IDs dos campos e se a API devolve os trâmites.
-4. Dê dois cliques em **Abrir Dashboard (Windows).bat** (ou **(Mac).command**). No primeiro uso abre o Bloco de Notas: cole o token do Movidesk, salve, feche e clique no atalho de novo.
-5. O navegador abre em http://localhost:3000. Os dados se atualizam sozinhos a cada 2 minutos; use **⟳ Atualizar dados** para buscar na hora (no máximo uma vez por minuto). Deixe a janela preta aberta enquanto usa; para encerrar, feche-a.
+1. Baixe o arquivo `.zip`, clique nele com o botão **direito** → **Extrair tudo…** → **Extrair**. Não abra o atalho de dentro do zip.
+2. Na pasta extraída, entre em `dash-escalacoes` e dê dois cliques em **Abrir Dashboard (Windows)**.
+   - Se aparecer "O Windows protegeu o computador", clique em **Mais informações** → **Executar assim mesmo**.
+3. **Só na primeira vez:**
+   - Se o Node.js não estiver instalado, o atalho instala sozinho. Clique em **Sim** se o Windows perguntar.
+   - O atalho pede o token do Movidesk: cole com o botão direito do mouse e aperte Enter.
+   - Depois pede a primeira parte do endereço do Movidesk (ex.: `minhaempresa`).
+   - O atalho confere o token na hora.
+4. O navegador abre em http://localhost:3000. **Deixe a janela preta aberta** enquanto usa; para encerrar, feche-a. Nos outros dias é só o passo 2.
+
+Para trocar o token, apague o arquivo `.env` da pasta e abra o atalho de novo. No Mac, use **Abrir Dashboard (Mac).command** (precisa do Node.js LTS instalado).
 
 No modo local não há login: o dashboard só aceita conexões do próprio computador. Para exigir login mesmo assim, preencha `ADMIN_PASSWORD` no `.env`.
 

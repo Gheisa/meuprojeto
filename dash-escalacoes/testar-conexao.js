@@ -18,6 +18,10 @@ async function chamar(nome, route, expand) {
 }
 (async () => {
   const base = 'owner,clients($expand=organization),customFieldValues($expand=items)';
+  if (process.argv.includes('--rapido')) { // usado pelo atalho: só confere se o token funciona
+    const t = await chamar('Acesso ao Movidesk', '/tickets', base);
+    process.exit(t ? 0 : 1);
+  }
   const t = await chamar('Tickets com o campo Status da escalação', '/tickets', base);
   if (t && t.length) {
     const ids = new Set(t.flatMap(x => (x.customFieldValues || []).map(c => c.customFieldId)));
