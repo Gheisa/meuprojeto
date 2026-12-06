@@ -55,13 +55,41 @@ Para trocar o token, apague o arquivo `.env` da pasta e abra o atalho de novo. N
 
 No modo local não há login: o dashboard só aceita conexões do próprio computador. Para exigir login mesmo assim, preencha `ADMIN_PASSWORD` no `.env`.
 
+## Rodar no Docker (container)
+
+O login é obrigatório no Docker. Os usuários ficam no volume `dashboard-escalacoes-dados` e continuam lá quando o container é atualizado ou recriado.
+
+**No Windows, com dois cliques:**
+1. Instale o **Docker Desktop** (https://www.docker.com/products/docker-desktop/), abra-o e espere aparecer *Engine running*.
+2. Extraia o `.zip`, entre em `dash-escalacoes` e dê dois cliques em **Iniciar no Docker (Windows)**.
+3. **Só na primeira vez:** cole o token do Movidesk, digite o endereço do Movidesk e crie a senha do `admin`.
+4. O navegador abre em http://localhost:3000. Pode fechar a janela preta: o container continua rodando e volta sozinho quando o computador reinicia (com o Docker Desktop aberto).
+
+**Em qualquer sistema (linha de comando):**
+```bash
+cp .env.exemplo .env      # preencha MOVIDESK_TOKEN, ADMIN_PASSWORD e MOVIDESK_TICKET_URL
+docker compose up -d --build
+```
+
+| Para… | Comando |
+|---|---|
+| Ver o log | `docker compose logs -f` |
+| Parar | `docker compose down` (os usuários continuam salvos) |
+| Atualizar para uma versão nova | substitua os arquivos e rode `docker compose up -d --build` |
+| Testar a conexão com o Movidesk | `docker compose exec dashboard node testar-conexao.js` |
+| Recuperar o admin | `docker compose exec dashboard node redefinir-admin.js` e depois `docker compose restart` |
+| Usar outra porta (ex.: 8080) | coloque `PORTA_EXTERNA=8080` no `.env` |
+| Backup dos usuários | `docker run --rm -v dashboard-escalacoes-dados:/d -v "$PWD":/b alpine tar czf /b/backup-dados.tgz -C /d .` |
+
+Atenção: `docker compose down -v` (com `-v`) **apaga** os usuários.
+
 ## Instalação em servidor (para a TI)
 
 1. Gere um **token próprio** para o dashboard no Movidesk (Configurações da conta → Token da API), de preferência ligado a um usuário só de leitura.
 2. Copie `.env.exemplo` para `.env` e preencha `MOVIDESK_TOKEN`, `ADMIN_PASSWORD` e `MOVIDESK_TICKET_URL`.
 3. Teste a conexão: `npm run testar`.
-4. Rode com Node.js 20+: `npm start` — ou com Docker: `docker build -t escalacoes . && docker run -d --env-file .env -v escalacoes-dados:/app/dados -p 3000:3000 escalacoes`.
-5. Publique atrás de **HTTPS** (proxy reverso, Azure App Service, Render, servidor interno etc.), mantenha `COOKIE_SECURE=1` e use `TRUST_PROXY=1`. Se for usar só `http://` na rede interna, coloque `COOKIE_SECURE=0`; sem isso o login não funciona.
+4. Rode com Node.js 20+: `npm start` — ou com Docker: `docker compose up -d --build` (veja a seção acima).
+5. Publique atrás de **HTTPS** (proxy reverso, Azure App Service, Render, servidor interno etc.), use `TRUST_PROXY=1` e deixe `COOKIE_SECURE` vazio: o cookie de login passa a ser `Secure` sozinho quando o acesso é por HTTPS.
 6. Entre com o usuário `admin` e cadastre a equipe na aba **Usuários**.
 
 Para ver as telas sem o Movidesk: `npm run exemplo` (funciona também no Windows) e acesse http://localhost:3000 com o usuário `admin` e a senha `teste123`.

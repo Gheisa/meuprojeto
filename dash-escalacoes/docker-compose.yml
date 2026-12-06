@@ -1,0 +1,20 @@
+# Uso: copie .env.exemplo para .env, preencha MOVIDESK_TOKEN e ADMIN_PASSWORD e rode:
+#   docker compose up -d --build
+# Acesse http://localhost:3000 (ou http://NOME-DO-SERVIDOR:3000) e entre com o usuário admin.
+services:
+  dashboard:
+    build: .
+    image: dashboard-escalacoes
+    container_name: dashboard-escalacoes
+    env_file: .env
+    ports:
+      - "${PORTA_EXTERNA:-3000}:3000"
+    environment:
+      PORT: "3000"            # porta dentro do container (para mudar a porta de acesso, use PORTA_EXTERNA)
+    volumes:
+      - dados:/app/dados      # usuários e chave das sessões (não se perdem ao atualizar o container)
+    restart: unless-stopped
+    init: true
+volumes:
+  dados:
+    name: dashboard-escalacoes-dados
