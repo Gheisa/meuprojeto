@@ -7,7 +7,9 @@ const path = require('path');
 const crypto = require('crypto');
 
 // ---------- Configuração (variáveis de ambiente) ----------
+require('./carregar-env');
 const env = process.env;
+const BOLT = !!process.versions.webcontainer; // rodando no Bolt.new / StackBlitz (Node dentro do navegador)
 const EXEMPLO = process.argv.includes('--exemplo');
 const CFG = {
   port: Number(env.PORT || 3000),
@@ -53,7 +55,7 @@ if (CFG.local && env.IN_CONTAINER === '1') {
   console.error('No Docker o login é obrigatório: defina ADMIN_PASSWORD no .env (senha do primeiro administrador, mínimo 8 caracteres com letras e números).');
   process.exit(1);
 }
-CFG.host = CFG.local ? '127.0.0.1' : (env.HOST || '0.0.0.0');
+CFG.host = CFG.local && !BOLT ? '127.0.0.1' : (env.HOST || '0.0.0.0');
 if (!CFG.mock && !CFG.token) { console.error('Defina MOVIDESK_TOKEN (ou MOCK=1 para dados de exemplo).'); process.exit(1); }
 
 // ---------- Datas e dias úteis (fuso America/Sao_Paulo) ----------
@@ -228,8 +230,10 @@ function abrirNavegador(u) { const cmd = process.platform === 'win32' ? `start "
 
 // ---------- HTTP ----------
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml' };
-const SEC = { 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin',
-  'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; form-action 'self'; frame-ancestors 'none'" };
+// No Bolt o dashboard aparece dentro do painel de preview (um iframe): libera só esses endereços.
+const FRAME = BOLT ? "'self' https://bolt.new https://*.bolt.new https://stackblitz.com https://*.stackblitz.com https://*.webcontainer-api.io" : "'none'";
+const SEC = { 'X-Content-Type-Options': 'nosniff', ...(BOLT ? {} : { 'X-Frame-Options': 'DENY' }), 'Referrer-Policy': 'same-origin',
+  'Content-Security-Policy': `default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; form-action 'self'; frame-ancestors ${FRAME}` };
 function send(res, code, body, type, extra) { res.writeHead(code, { 'Content-Type': type || 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', ...SEC, ...(extra || {}) }); res.end(body); }
 const json = (res, code, obj) => send(res, code, JSON.stringify(obj), 'application/json; charset=utf-8');
 const redir = (res, to, extra) => send(res, 302, '', null, { Location: to, ...(extra || {}) });
@@ -243,6 +247,7 @@ async function readJson(req) { try { return JSON.parse(await readBody(req) || '{
 const viaHttps = req => !!req.socket.encrypted || (env.TRUST_PROXY === '1' && String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https');
 const cookie = (req, v, age) => {
   const secure = CFG.cookieSecure === '1' || (CFG.cookieSecure !== '0' && viaHttps(req));
+  if (BOLT) return `sid=${v}; HttpOnly; SameSite=None; Secure; Partitioned; Path=/; Max-Age=${age}`; // preview do Bolt é um iframe em HTTPS
   return `sid=${v}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${age}${secure ? '; Secure' : ''}`;
 };
 const mesmaOrigem = req => { const o = req.headers.origin; try { return !o || new URL(o).host === req.headers.host; } catch { return false; } };

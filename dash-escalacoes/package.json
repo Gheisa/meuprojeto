@@ -5,8 +5,8 @@
   "description": "Dashboard de Escalações – Movidesk",
   "main": "server.js",
   "scripts": {
-    "start": "node --env-file=.env server.js",
-    "testar": "node --env-file=.env testar-conexao.js",
+    "start": "node server.js",
+    "testar": "node testar-conexao.js",
     "exemplo": "node server.js --exemplo",
     "redefinir-admin": "node redefinir-admin.js"
   },
