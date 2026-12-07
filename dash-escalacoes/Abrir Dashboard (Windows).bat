@@ -71,7 +71,7 @@ echo  Conferindo o token no Movidesk...
 if errorlevel 1 (
   del ".env" >nul 2>nul
   echo.
-  echo  Nao funcionou (o motivo aparece acima). Se for "HTTP 401", o token esta errado:
+  echo  Nao funcionou, o motivo aparece acima. Se for "HTTP 401", o token esta errado:
 echo  copie o token inteiro e tente de novo. Se for outro erro, tire um print desta tela.
   pause
   goto :token

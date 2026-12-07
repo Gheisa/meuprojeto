@@ -5,9 +5,7 @@
 'use strict';
 const path = require('path');
 const crypto = require('crypto');
-const fs = require('fs');
-// Lê DATA_DIR/ADMIN_USER do .env, se existir (funciona em qualquer Node 20+).
-try { for (const l of fs.readFileSync(path.join(__dirname, '.env'), 'utf8').split(/\r?\n/)) { const m = l.match(/^\s*(DATA_DIR|ADMIN_USER)\s*=\s*(.*?)\s*$/); if (m && !process.env[m[1]]) process.env[m[1]] = m[2]; } } catch { }
+require('./carregar-env');
 const dir = process.env.DATA_DIR || path.join(__dirname, 'dados');
 const auth = require('./auth').criar({ dir, secret: 'cli' });
 const usuario = (process.argv[2] || process.env.ADMIN_USER || 'admin').toLowerCase();

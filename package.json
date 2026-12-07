@@ -1,0 +1,12 @@
+{
+  "name": "meuprojeto",
+  "private": true,
+  "description": "Dashboard de Escalações (Movidesk). O código fica em dash-escalacoes/.",
+  "scripts": {
+    "start": "node dash-escalacoes/server.js",
+    "dev": "node dash-escalacoes/server.js",
+    "testar": "node dash-escalacoes/testar-conexao.js",
+    "exemplo": "node dash-escalacoes/server.js --exemplo"
+  },
+  "engines": { "node": ">=18" }
+}

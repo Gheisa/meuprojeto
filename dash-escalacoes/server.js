@@ -7,7 +7,9 @@ const path = require('path');
 const crypto = require('crypto');
 
 // ---------- Configuração (variáveis de ambiente) ----------
+require('./carregar-env');
 const env = process.env;
+const BOLT = !!process.versions.webcontainer; // rodando no Bolt.new / StackBlitz (Node dentro do navegador)
 const EXEMPLO = process.argv.includes('--exemplo');
 const CFG = {
   port: Number(env.PORT || 3000),
@@ -21,7 +23,7 @@ const CFG = {
   mock: env.MOCK === '1' || EXEMPLO,
   ticketUrl: env.MOVIDESK_TICKET_URL || '', // ex.: https://suaempresa.movidesk.com/Ticket/Edit/{id}
   includeActions: env.INCLUDE_ACTIONS !== '0',
-  secureCookie: env.COOKIE_SECURE === '1',
+  cookieSecure: env.COOKIE_SECURE || 'auto', // 1 = sempre Secure; 0 = nunca; vazio = automático (Secure quando o acesso é HTTPS)
   fields: {
     status: Number(env.FIELD_STATUS || 253340),
     prioridade: Number(env.FIELD_PRIORIDADE || 253341),
@@ -49,7 +51,11 @@ if (AUTH && AUTH.total() === 0) {
   AUTH.adicionar({ usuario: CFG.adminUser, nome: 'Administrador', papel: 'admin', senha: CFG.adminPassword, trocarSenha: false });
   console.log(`Usuário administrador "${CFG.adminUser}" criado. Cadastre os demais usuários na aba Usuários.`);
 }
-CFG.host = CFG.local ? '127.0.0.1' : (env.HOST || '0.0.0.0');
+if (CFG.local && env.IN_CONTAINER === '1') {
+  console.error('No Docker o login é obrigatório: defina ADMIN_PASSWORD no .env (senha do primeiro administrador, mínimo 8 caracteres com letras e números).');
+  process.exit(1);
+}
+CFG.host = CFG.local && !BOLT ? '127.0.0.1' : (env.HOST || '0.0.0.0');
 if (!CFG.mock && !CFG.token) { console.error('Defina MOVIDESK_TOKEN (ou MOCK=1 para dados de exemplo).'); process.exit(1); }
 
 // ---------- Datas e dias úteis (fuso America/Sao_Paulo) ----------
@@ -190,6 +196,7 @@ let ultimaManual = 0;
 function refresh() {
   if (cache.atualizando) return cache.atualizando; // já em andamento: espera a mesma busca
   cache.atualizando = (async () => {
+    await null; // garante que cache.atualizando já foi atribuído antes do finally
     const t0 = Date.now();
     try {
       if (CFG.mock) { cache.recent = require('./mock').gerar().map(t => ({ ...t, _comAcoes: true })); cache.past = []; }
@@ -211,7 +218,13 @@ function refresh() {
 function payload() {
   const hoje = today();
   const seen = new Set(); const tickets = [];
-  for (const t of [...cache.recent, ...cache.past]) { if (seen.has(t.id)) continue; seen.add(t.id); tickets.push(normalize(t, hoje)); }
+  for (const t of [...cache.recent, ...cache.past]) {
+    if (seen.has(t.id)) continue; seen.add(t.id);
+    const n = normalize(t, hoje);
+    // Ticket que saiu da escalação: o Movidesk mantém o campo, mas com todos os valores vazios. Não entra no dashboard.
+    if (!n.statusEscOriginal.trim() && n.sla == null && n.prioridade === 'Sem prioridade' && !n.dataEsc && !n.dataConc) continue;
+    tickets.push(n);
+  }
   return {
     hoje, atualizadoEm: cache.recentAt, atualizando: !!cache.atualizando, local: CFG.local, autoRefresh: CFG.refreshMin > 0, erro: cache.erro, intervaloMin: CFG.refreshMin, mock: CFG.mock,
     fonteAtualizacao: CFG.includeActions && actionsOk['/tickets'] ? 'tramite_interno' : 'ultima_atualizacao',
@@ -223,8 +236,10 @@ function abrirNavegador(u) { const cmd = process.platform === 'win32' ? `start "
 
 // ---------- HTTP ----------
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml' };
-const SEC = { 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin',
-  'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; form-action 'self'; frame-ancestors 'none'" };
+// No Bolt o dashboard aparece dentro do painel de preview (um iframe): libera só esses endereços.
+const FRAME = BOLT ? "'self' https://bolt.new https://*.bolt.new https://stackblitz.com https://*.stackblitz.com https://*.webcontainer-api.io" : "'none'";
+const SEC = { 'X-Content-Type-Options': 'nosniff', ...(BOLT ? {} : { 'X-Frame-Options': 'DENY' }), 'Referrer-Policy': 'same-origin',
+  'Content-Security-Policy': `default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; form-action 'self'; frame-ancestors ${FRAME}` };
 function send(res, code, body, type, extra) { res.writeHead(code, { 'Content-Type': type || 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', ...SEC, ...(extra || {}) }); res.end(body); }
 const json = (res, code, obj) => send(res, code, JSON.stringify(obj), 'application/json; charset=utf-8');
 const redir = (res, to, extra) => send(res, 302, '', null, { Location: to, ...(extra || {}) });
@@ -235,12 +250,17 @@ function file(res, name) {
 }
 function readBody(req) { return new Promise(r => { let b = ''; req.on('data', c => { b += c; if (b.length > 1e4) req.destroy(); }); req.on('end', () => r(b)); }); }
 async function readJson(req) { try { return JSON.parse(await readBody(req) || '{}'); } catch { return {}; } }
-const cookie = (v, age) => `sid=${v}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${age}${CFG.secureCookie ? '; Secure' : ''}`;
+const viaHttps = req => !!req.socket.encrypted || (env.TRUST_PROXY === '1' && String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https');
+const cookie = (req, v, age) => {
+  const secure = CFG.cookieSecure === '1' || (CFG.cookieSecure !== '0' && viaHttps(req));
+  if (BOLT) return `sid=${v}; HttpOnly; SameSite=None; Secure; Partitioned; Path=/; Max-Age=${age}`; // preview do Bolt é um iframe em HTTPS
+  return `sid=${v}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${age}${secure ? '; Secure' : ''}`;
+};
 const mesmaOrigem = req => { const o = req.headers.origin; try { return !o || new URL(o).host === req.headers.host; } catch { return false; } };
 const PUBLICOS = new Set(['/login.css', '/login.js', '/logo.png', '/senha.js']);
 const LOCAL_USER = { usuario: 'local', nome: 'Este computador', papel: 'admin', trocarSenha: false };
 
-http.createServer(async (req, res) => {
+const srv = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x'); const rota = url.pathname;
     const ip = (env.TRUST_PROXY === '1' && req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
@@ -255,10 +275,10 @@ http.createServer(async (req, res) => {
       const u = AUTH.autenticar(usuario, senha);
       if (!u) { AUTH.falhou(ip, usuario); console.warn(`Login recusado: "${usuario.slice(0, 40)}" de ${ip}`); return redir(res, '/login?e=senha'); }
       AUTH.sucesso(ip, usuario); console.log(`Login: ${u} de ${ip}`);
-      return redir(res, '/', { 'Set-Cookie': cookie(AUTH.criarSessao(u), AUTH.SESSAO_HORAS * 3600) });
+      return redir(res, '/', { 'Set-Cookie': cookie(req, AUTH.criarSessao(u), AUTH.SESSAO_HORAS * 3600) });
     }
     if (rota === '/login') return CFG.local ? redir(res, '/') : file(res, 'login.html');
-    if (rota === '/logout') return redir(res, '/login', { 'Set-Cookie': cookie('x', 0) });
+    if (rota === '/logout') return redir(res, '/login', { 'Set-Cookie': cookie(req, 'x', 0) });
 
     // --- daqui para baixo, só logado ---
     const eu = CFG.local ? LOCAL_USER : AUTH.lerSessao(req.headers.cookie);
@@ -269,7 +289,7 @@ http.createServer(async (req, res) => {
       const b = await readJson(req);
       try { AUTH.trocarPropria(eu.usuario, b.atual, b.nova); } catch (e) { return json(res, e.status || 400, { erro: e.message }); }
       console.log(`Senha trocada: ${eu.usuario}`);
-      return send(res, 200, '{"ok":true}', 'application/json', { 'Set-Cookie': cookie(AUTH.criarSessao(eu.usuario), AUTH.SESSAO_HORAS * 3600) });
+      return send(res, 200, '{"ok":true}', 'application/json', { 'Set-Cookie': cookie(req, AUTH.criarSessao(eu.usuario), AUTH.SESSAO_HORAS * 3600) });
     }
     if (eu.trocarSenha) return rota.startsWith('/api/') ? json(res, 403, { erro: 'trocar_senha' }) : redir(res, '/senha');
 
@@ -305,7 +325,9 @@ http.createServer(async (req, res) => {
     if (rota === '/') return file(res, 'index.html');
     return file(res, rota.slice(1));
   } catch (e) { console.error('Erro na requisição:', e); if (!res.headersSent) send(res, 500, 'Erro interno'); }
-}).on('error', e => {
+});
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { console.log('Encerrando o dashboard.'); process.exit(0); });
+srv.on('error', e => {
   if (e.code !== 'EADDRINUSE') throw e;
   console.log(`O dashboard já está aberto em outra janela (porta ${CFG.port}). Abrindo o navegador…`);
   if (env.ABRIR_NAVEGADOR === '1') abrirNavegador(`http://localhost:${CFG.port}`);
@@ -313,7 +335,7 @@ http.createServer(async (req, res) => {
 }).listen(CFG.port, CFG.host, () => {
   const u = `http://localhost:${CFG.port}`;
   console.log(`Dashboard de Escalações em ${u} ${CFG.mock ? '(dados de exemplo)' : ''}${CFG.local ? ' – modo local, sem login (só este computador)' : ' – login obrigatório'}`);
-  console.log('Deixe esta janela aberta enquanto usa o dashboard. Para encerrar, feche-a.');
+  if (env.IN_CONTAINER !== '1') console.log('Deixe esta janela aberta enquanto usa o dashboard. Para encerrar, feche-a.');
   refresh(); if (CFG.refreshMin) setInterval(refresh, CFG.refreshMin * 60000);
   if (env.ABRIR_NAVEGADOR === '1') abrirNavegador(u);
 });

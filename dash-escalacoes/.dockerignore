@@ -2,3 +2,6 @@
 node_modules
 dados
 dados-exemplo
+*.bat
+*.command
+.git

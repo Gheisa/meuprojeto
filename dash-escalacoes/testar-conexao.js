@@ -1,6 +1,7 @@
 // Teste rápido da conexão com o Movidesk: node --env-file=.env testar-conexao.js
 // Faz no máximo 3 chamadas e mostra o que a API devolveu (sem expor o token).
 'use strict';
+require('./carregar-env');
 const env = process.env;
 const API = 'https://api.movidesk.com/public/v1';
 const F = { status: +(env.FIELD_STATUS || 253340), prioridade: +(env.FIELD_PRIORIDADE || 253341), dataEsc: +(env.FIELD_DATA_ESCALACAO || 253342), dataConc: +(env.FIELD_DATA_CONCLUSAO || 253343) };
