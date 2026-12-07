@@ -18,13 +18,17 @@ exports.gerar = function () {
     let fim = null; if (resolvida) { fim = new Date(ini); fim.setDate(fim.getDate() + Math.floor(rnd() * 9)); if (fim > hoje) fim = new Date(hoje); }
     let st = resolvida ? 'Escalação - Resolvida' : 'Escalação – Em andamento';
     if (i === 3) st = '';
+    const saiu = i === 5; // simula ticket que saiu da escalação (todos os campos vazios)
     const ult = new Date(hoje); ult.setDate(ult.getDate() - Math.floor(rnd() * 6));
-    const cf = [
+    const cf = saiu ? [
+      { customFieldId: 253340, value: null, items: [] }, { customFieldId: 253341, value: null, items: [] },
+      { customFieldId: 253342, value: null, items: [] }, { customFieldId: 253343, value: null, items: [] },
+    ] : [
       { customFieldId: 253340, value: null, items: st ? [{ customFieldItem: st }] : [] },
       { customFieldId: 253341, value: null, items: [{ customFieldItem: p }] },
       { customFieldId: 253342, value: iso(ini) + 'T00:00:00', items: [] },
     ];
-    if (fim) cf.push({ customFieldId: 253343, value: iso(fim) + 'T00:00:00', items: [] });
+    if (fim && !saiu) cf.push({ customFieldId: 253343, value: iso(fim) + 'T00:00:00', items: [] });
     out.push({
       id: 103300 + i, subject: '[E] ' + pick(assuntos), status: resolvida ? 'Resolvido' : pick(['Em atendimento', 'Aguardando', 'Novo']),
       ownerTeam: pick(equipes), lastUpdate: ult.toISOString().replace('Z', ''), owner: { businessName: pick(donos) },

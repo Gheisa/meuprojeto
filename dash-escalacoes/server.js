@@ -218,7 +218,13 @@ function refresh() {
 function payload() {
   const hoje = today();
   const seen = new Set(); const tickets = [];
-  for (const t of [...cache.recent, ...cache.past]) { if (seen.has(t.id)) continue; seen.add(t.id); tickets.push(normalize(t, hoje)); }
+  for (const t of [...cache.recent, ...cache.past]) {
+    if (seen.has(t.id)) continue; seen.add(t.id);
+    const n = normalize(t, hoje);
+    // Ticket que saiu da escalação: o Movidesk mantém o campo, mas com todos os valores vazios. Não entra no dashboard.
+    if (!n.statusEscOriginal.trim() && n.sla == null && n.prioridade === 'Sem prioridade' && !n.dataEsc && !n.dataConc) continue;
+    tickets.push(n);
+  }
   return {
     hoje, atualizadoEm: cache.recentAt, atualizando: !!cache.atualizando, local: CFG.local, autoRefresh: CFG.refreshMin > 0, erro: cache.erro, intervaloMin: CFG.refreshMin, mock: CFG.mock,
     fonteAtualizacao: CFG.includeActions && actionsOk['/tickets'] ? 'tramite_interno' : 'ultima_atualizacao',
