@@ -51,6 +51,8 @@ function renderAcomp() {
   const all = filtrados(); const hoje = DATA.hoje; const mes = hoje.slice(0, 7);
   const abertas = all.filter(t => !t.concluida);
   const concMes = all.filter(t => t.concluida && t.dataConc && t.dataConc.startsWith(mes));
+  const escMes = all.filter(t => t.dataEsc && t.dataEsc.startsWith(mes));
+  setKpi('kEscMes', escMes.length);
   setKpi('kAbertas', abertas.length);
   setKpi('kVencidas', abertas.filter(t => t.situacao === 'vencida').length);
   setKpi('kHoje', abertas.filter(t => t.situacao === 'vence_hoje').length);
@@ -58,6 +60,7 @@ function renderAcomp() {
   setKpi('kConcMes', concMes.length);
   setKpi('kSlaMes', pct(concMes.filter(t => t.situacao === 'dentro').length, concMes.filter(t => t.situacao === 'dentro' || t.situacao === 'fora').length));
 
+  renderArea(all, mes);
   const ordemPrio = ['Urgente', 'Média', 'Baixa', 'sem_dados'];
   bars($('chPrio'), countBy(abertas, t => t.prioridade).sort((a, b) => ordemPrio.indexOf(prioClass(a[0])) - ordemPrio.indexOf(prioClass(b[0]))),
     k => ({ Urgente: 'crit', 'Média': 'warn', Baixa: 'good' })[prioClass(k)] || '');
@@ -77,6 +80,23 @@ function renderAcomp() {
   const q = all.filter(t => t.problemas.length); const tq = $('tQual').tBodies[0]; tq.replaceChildren();
   $('cardQual').classList.toggle('hide', !q.length);
   for (const t of q) row(tq, [linkTicket(t), t.assunto, t.responsavel, t.problemas.join(' · ')]);
+}
+function renderArea(all, mes) {
+  const [y, mo] = mes.split('-'); $('areaTitulo').textContent = `Escalações de ${MESES[Number(mo) - 1]}/${y} por área`;
+  const m = new Map(); const g = k => m.get(k) || m.set(k, { esc: 0, conc: 0, dentro: 0, fora: 0, aberto: 0, venc: 0 }).get(k);
+  for (const t of all) {
+    if (t.dataEsc && t.dataEsc.startsWith(mes)) g(t.equipe).esc++;
+    if (t.concluida && t.dataConc && t.dataConc.startsWith(mes)) { const x = g(t.equipe); x.conc++; if (t.situacao === 'dentro') x.dentro++; if (t.situacao === 'fora') x.fora++; }
+    if (!t.concluida) { const x = g(t.equipe); x.aberto++; if (t.situacao === 'vencida') x.venc++; }
+  }
+  const tot = { esc: 0, conc: 0, dentro: 0, fora: 0, aberto: 0, venc: 0 };
+  const tb = $('tArea').tBodies[0]; tb.replaceChildren();
+  for (const [k, x] of [...m.entries()].sort((a, b) => b[1].esc - a[1].esc || a[0].localeCompare(b[0]))) {
+    for (const c in tot) tot[c] += x[c];
+    row(tb, [k, x.esc, x.conc, x.dentro, x.fora, pct(x.dentro, x.dentro + x.fora), x.aberto, x.venc]);
+  }
+  const tf = $('tArea').tFoot; tf.replaceChildren();
+  row(tf, ['Total', tot.esc, tot.conc, tot.dentro, tot.fora, pct(tot.dentro, tot.dentro + tot.fora), tot.aberto, tot.venc]);
 }
 const key = label => Object.keys(SIT).find(k => SIT[k] === label);
 
@@ -124,7 +144,7 @@ function renderFech() {
     for (const [k, g] of agrupar(d, campo)) row(tb, [k, g.esc, g.conc, g.fora, g.aberto]);
   }
   const lista = listaMes(d); const tl = $('tMLista').tBodies[0]; tl.replaceChildren();
-  for (const t of lista) row(tl, [linkTicket(t), t.assunto, t.cliente, t.responsavel, tag(t.prioridade, prioClass(t.prioridade)), fmt(t.dataEsc), fmt(t.dataConc), t.duDecorridos, tag(t.resultado, t.resCls)]);
+  for (const t of lista) row(tl, [linkTicket(t), t.assunto, t.cliente, t.responsavel, tag(t.prioridade, prioClass(t.prioridade)), t.sla != null ? t.sla + ' d.u.' : '—', fmt(t.dataEsc), fmt(t.prazo), fmt(t.dataConc), t.duDecorridos, tag(t.resultado, t.resCls)]);
 }
 function listaMes(d) {
   const fim = fimDoMes($('fMes').value); const vistos = new Map();
@@ -137,9 +157,9 @@ function listaMes(d) {
 }
 function exportCsv() {
   const m = $('fMes').value; const lista = listaMes(dadosMes(m));
-  const cols = [['Ticket', 'id'], ['Assunto', 'assunto'], ['Cliente', 'cliente'], ['Responsável', 'responsavel'], ['Equipe', 'equipe'], ['Prioridade', 'prioridade'], ['SLA (d.u.)', 'sla'], ['Status da escalação', 'statusEsc'], ['Data da escalação', 'dataEsc'], ['Data de conclusão', 'dataConc'], ['Dias úteis', 'duDecorridos'], ['Resultado', 'resultado']];
+  const cols = [['Ticket', 'id'], ['Assunto', 'assunto'], ['Cliente', 'cliente'], ['Responsável', 'responsavel'], ['Equipe', 'equipe'], ['Prioridade', 'prioridade'], ['SLA (d.u.)', 'sla'], ['Status da escalação', 'statusEsc'], ['Data da escalação', 'dataEsc'], ['Prazo SLA', 'prazo'], ['Data de conclusão', 'dataConc'], ['Dias úteis gastos', 'duDecorridos'], ['Resultado', 'resultado']];
   const esc = v => { const s = v == null ? '' : String(v); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-  const linhas = [cols.map(c => c[0]).join(';'), ...lista.map(t => cols.map(c => esc(/^data/.test(c[1]) ? fmt(t[c[1]]).replace('—', '') : t[c[1]])).join(';'))];
+  const linhas = [cols.map(c => c[0]).join(';'), ...lista.map(t => cols.map(c => esc(/^data|^prazo/.test(c[1]) ? fmt(t[c[1]]).replace('—', '') : t[c[1]])).join(';'))];
   const blob = new Blob(['﻿' + linhas.join('\r\n')], { type: 'text/csv;charset=utf-8' });
   const a = el('a'); a.href = URL.createObjectURL(blob); a.download = `escalacoes_${m}.csv`; document.body.appendChild(a); a.click(); a.remove();
 }

@@ -110,7 +110,8 @@ function normalize(t, hoje) {
   const prazo = ini && pr.sla != null ? addBD(ini, pr.sla) : null;
 
   let situacao = 'sem_dados', duDecorridos = null;
-  if (ini && pr.sla != null) {
+  const datasOk = ini && ini <= hoje && !(fim && fim < ini); // data no futuro ou conclusão antes da escalação: não dá para medir o SLA
+  if (ini && pr.sla != null && datasOk) {
     if (concluida && fim) { duDecorridos = bdBetween(ini, fim); situacao = duDecorridos <= pr.sla ? 'dentro' : 'fora'; }
     else if (!concluida) { duDecorridos = bdBetween(ini, hoje); situacao = hoje > prazo ? 'vencida' : hoje === prazo ? 'vence_hoje' : 'no_prazo'; }
   }
@@ -125,6 +126,11 @@ function normalize(t, hoje) {
   if (concluida && !fim) problemas.push('Concluída sem data de conclusão');
   if (!concluida && fim) problemas.push('Tem data de conclusão, mas o status não está como resolvida');
   if (ini && fim && fim < ini) problemas.push('Data de conclusão anterior à data da escalação');
+  if (ini && ini > hoje) problemas.push('Data da escalação no futuro');
+  if (fim && fim > hoje) problemas.push('Data de conclusão no futuro');
+  const stTicket = plain(t.status);
+  if (!concluida && /cancel/.test(stTicket)) problemas.push(`Ticket cancelado, mas a escalação continua em aberto`);
+  else if (!concluida && /resolv|fechad/.test(stTicket)) problemas.push(`Ticket ${String(t.status).toLowerCase()}, mas a escalação continua em aberto`);
 
   return {
     id: t.id, assunto: t.subject || '', cliente: cli.organization?.businessName || cli.businessName || '—',

@@ -29,12 +29,18 @@
     <label>Cliente <select id="fCli"><option value="">Todos</option></select></label>
   </div>
   <div class="kpis">
+    <div class="kpi destaque" id="kEscMes"><span class="v">–</span><span class="l">Escaladas no mês</span></div>
     <div class="kpi" id="kAbertas"><span class="v">–</span><span class="l">Escalações em aberto</span></div>
     <div class="kpi crit" id="kVencidas"><span class="v">–</span><span class="l">Vencidas (fora do SLA)</span></div>
     <div class="kpi warn" id="kHoje"><span class="v">–</span><span class="l">Vencem hoje</span></div>
     <div class="kpi warn" id="kDesat"><span class="v">–</span><span class="l">Desatualizadas</span></div>
     <div class="kpi" id="kConcMes"><span class="v">–</span><span class="l">Concluídas no mês</span></div>
     <div class="kpi good" id="kSlaMes"><span class="v">–</span><span class="l">No SLA (concluídas no mês)</span></div>
+  </div>
+  <div class="card">
+    <h3 id="areaTitulo">Escalações do mês por área</h3>
+    <div class="tw"><table id="tArea"><thead><tr><th>Área (equipe)</th><th>Escaladas no mês</th><th>Concluídas no mês</th><th>Dentro do SLA</th><th>Fora do SLA</th><th>% no SLA</th><th>Em aberto hoje</th><th>Vencidas hoje</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
+    <p class="nota">SLA = dias úteis entre a <b>data da escalação</b> e a <b>data de conclusão</b>, comparados ao prazo da prioridade: Urgente 1 d.u. · Média 3 d.u. · Baixa 5 d.u. (fins de semana e feriados não contam).</p>
   </div>
   <div class="grid3">
     <div class="card"><h3>Abertas por prioridade</h3><div id="chPrio" class="bars"></div></div>
@@ -80,7 +86,7 @@
   </div>
   <div class="card">
     <h3>Escalações do mês <small>escaladas ou concluídas no mês, e as que ficaram em aberto</small></h3>
-    <div class="tw"><table id="tMLista"><thead><tr><th>Ticket</th><th>Assunto</th><th>Cliente</th><th>Responsável</th><th>Prioridade</th><th>Escalado em</th><th>Concluído em</th><th>D.u.</th><th>Resultado</th></tr></thead><tbody></tbody></table></div>
+    <div class="tw"><table id="tMLista"><thead><tr><th>Ticket</th><th>Assunto</th><th>Cliente</th><th>Responsável</th><th>Prioridade</th><th>SLA</th><th>Escalado em</th><th>Prazo</th><th>Concluído em</th><th>D.u. gastos</th><th>Resultado</th></tr></thead><tbody></tbody></table></div>
   </div>
 </section>
 

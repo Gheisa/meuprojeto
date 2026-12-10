@@ -54,3 +54,6 @@ a{color:var(--dteal)}
 .acoes{display:flex;gap:6px;flex-wrap:wrap}.acoes button{padding:4px 9px;font-size:12px;border-radius:5px;border:1px solid var(--line);background:#fff;color:var(--dteal);cursor:pointer}
 .acoes button.perigo{color:var(--crit);border-color:#F1C4C4}.tag.ativo{background:var(--goodbg);color:var(--good)}.tag.inativo{background:#EEF0F0;color:var(--gray)}.tag.admin{background:#E0F4F2;color:var(--dteal)}
 @media print{#usuarios{display:none!important}}
+.kpi.destaque{border-color:var(--dteal);background:#E9F7F6}.kpi.destaque .v{color:var(--dteal)}
+tfoot td{font-weight:bold;border-top:2px solid var(--teal);background:#F3F9F9}
+.nota{font-size:12px;color:var(--gray);margin:10px 0 0}
