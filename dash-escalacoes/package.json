@@ -8,7 +8,8 @@
     "start": "node server.js",
     "testar": "node testar-conexao.js",
     "exemplo": "node server.js --exemplo",
-    "redefinir-admin": "node redefinir-admin.js"
+    "redefinir-admin": "node redefinir-admin.js",
+    "test": "node --test test/sla.test.js"
   },
   "engines": {
     "node": ">=20.6"

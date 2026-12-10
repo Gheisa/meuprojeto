@@ -1,0 +1,24 @@
+name: Testes do dashboard
+on:
+  push:
+  pull_request:
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dash-escalacoes
+    strategy:
+      matrix:
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Regra de SLA
+        run: npm test
+      - name: Servidor sobe com dados de exemplo
+        run: |
+          MOCK=1 MOVIDESK_TOKEN=x PORT=3000 node server.js &
+          for i in $(seq 1 20); do curl -fs http://localhost:3000/saude && exit 0; sleep 1; done; exit 1

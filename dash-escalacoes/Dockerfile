@@ -2,7 +2,7 @@
 FROM node:22-alpine
 WORKDIR /app
 ENV NODE_ENV=production DATA_DIR=/app/dados IN_CONTAINER=1 PORT=3000
-COPY package.json server.js auth.js carregar-env.js mock.js feriados.json testar-conexao.js redefinir-admin.js ./
+COPY package.json server.js auth.js sla.js carregar-env.js mock.js feriados.json testar-conexao.js redefinir-admin.js ./
 COPY public ./public
 RUN mkdir -p /app/dados && chown node:node /app/dados
 VOLUME /app/dados

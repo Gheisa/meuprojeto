@@ -30,14 +30,25 @@ Site com senha que busca sozinho, na API do Movidesk, os tickets com o campo **S
 
 ## Regras de cálculo
 
+**Regra do SLA, confirmada pela área (não alterar sem validar com ela):**
+
 | Item | Regra |
 |---|---|
-| SLA | Lido do texto da Prioridade, ex.: "Urgente (1 d.u.)" = 1 dia útil. Sem número no texto: Urgente 1, Média/Alta 3, Baixa/Normal 5. |
-| Prazo | Data da escalação + SLA em dias úteis (fins de semana e `feriados.json` não contam). |
+| Unidade | Dias úteis, não horas. Usa só a data (AAAA-MM-DD) da Data da escalação (campo 253342) e da Data de conclusão (253343). "Hoje" é calculado no fuso America/Sao_Paulo. |
+| Dia útil | Segunda a sexta, exceto as datas de `feriados.json`. |
+| Prazo | Data da escalação + N dias úteis. O dia da escalação **não** conta e o prazo vale até o fim do dia. N vem do texto "(N d.u.)" da Prioridade (campo 253341): Urgente 1, Média 3, Baixa 5. |
+| Concluída | Dias úteis no intervalo (escalação, conclusão]. **Dentro do SLA** se ≤ N, **fora** se > N. Concluída no mesmo dia = 0 dia útil = dentro. |
+| Em aberto | Hoje < prazo = **No prazo**; hoje = prazo = **Vence hoje**; hoje > prazo = **Vencida**. |
+| Sem SLA | Faltando prioridade ou data da escalação, data da escalação no futuro, ou conclusão anterior à escalação: aparece em "Qualidade dos dados". |
 | Status | Normalizado pelo final do texto: "Resolvida"/"Concluída" = concluída; "Em andamento"; "Aguardando fábrica"; "Aguardando cliente". Funciona com hífen ou travessão. |
-| Dentro / fora do SLA | Concluída: dias úteis entre Data da escalação e Data de conclusão ≤ SLA. |
-| Vencida / vence hoje / no prazo | Em aberto: compara o prazo com a data de hoje (horário de Brasília). |
-| Desatualizada | Em aberto sem trâmite interno dentro da cadência: Urgente 1 d.u., Média 2 d.u., Baixa 5 d.u. Se a API não devolver os trâmites, usa a última atualização do ticket (o aviso aparece no topo). |
+| Desatualizada | Em aberto sem trâmite interno dentro da cadência: Urgente 1 d.u., Média 2 d.u., Baixa 5 d.u. Se a API não devolver os trâmites, usa a última atualização do ticket. |
+
+**Exemplos:**
+- Urgente escalada sex 04/12/2026: prazo seg 07/12. Concluída 04/12 = 0 d.u. (dentro); 07/12 = 1 d.u. (dentro); 08/12 = 2 d.u. (fora).
+- Média escalada qua 18/11/2026: prazo ter 24/11 (20/11 é feriado).
+- Baixa escalada seg 21/12/2026: prazo ter 29/12 (25/12 é feriado).
+
+A regra fica em `sla.js` e é verificada por testes automatizados (`npm test`, arquivo `test/sla.test.js`), que também rodam no GitHub a cada mudança.
 
 ## Rodar no seu computador (Windows)
 

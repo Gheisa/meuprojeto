@@ -33,7 +33,6 @@ const CFG = {
 };
 const API = env.MOVIDESK_API_URL || 'https://api.movidesk.com/public/v1';
 const PUB = path.join(__dirname, 'public');
-const HOLIDAYS = new Set(JSON.parse(fs.readFileSync(path.join(__dirname, 'feriados.json'), 'utf8')).datas);
 
 // Segredo das sessões: do .env ou gerado uma vez e guardado em dados/ (assim o login sobrevive a reinícios).
 function segredo() {
@@ -58,19 +57,8 @@ if (CFG.local && env.IN_CONTAINER === '1') {
 CFG.host = CFG.local && !BOLT ? '127.0.0.1' : (env.HOST || '0.0.0.0');
 if (!CFG.mock && !CFG.token) { console.error('Defina MOVIDESK_TOKEN (ou MOCK=1 para dados de exemplo).'); process.exit(1); }
 
-// ---------- Datas e dias úteis (fuso America/Sao_Paulo) ----------
-const spDate = d => d.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }); // AAAA-MM-DD
-const today = () => spDate(new Date());
-const nextDay = s => { const d = new Date(s + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
-const isBD = s => { const w = new Date(s + 'T12:00:00Z').getUTCDay(); return w !== 0 && w !== 6 && !HOLIDAYS.has(s); };
-function addBD(s, n) { let d = s; while (n > 0) { d = nextDay(d); if (isBD(d)) n--; } return d; }
-function bdBetween(a, b) { if (!a || !b || b <= a) return 0; let n = 0, d = a; while (d < b) { d = nextDay(d); if (isBD(d)) n++; } return n; }
-// Datas do Movidesk: campos de data vêm como "AAAA-MM-DDT00:00:00"; datas de sistema em UTC.
-const fieldDate = v => (v && /^\d{4}-\d{2}-\d{2}/.test(v)) ? v.slice(0, 10) : null;
-const sysDate = v => { if (!v) return null; const d = new Date(/Z|[+-]\d{2}:?\d{2}$/.test(v) ? v : v + 'Z'); return isNaN(d) ? null : spDate(d); };
-
 // ---------- Normalização ----------
-const plain = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const { HOLIDAYS, today, bdBetween, fieldDate, sysDate, plain, normPrioridade, calcularSla } = require('./sla');
 function normStatus(t) {
   const s = plain(t);
   if (!s.trim()) return 'Sem status';
@@ -79,15 +67,6 @@ function normStatus(t) {
   if (s.includes('cliente')) return 'Aguardando cliente';
   if (s.includes('andamento')) return 'Em andamento';
   return String(t).replace(/^escala[cç][aã]o\s*[-–—]\s*/i, '').trim() || 'Sem status';
-}
-function normPrioridade(t) {
-  if (!t) return { label: 'Sem prioridade', sla: null };
-  const m = String(t).match(/(\d+)\s*d\.?\s*u/i);
-  const s = plain(t);
-  let sla = m ? Number(m[1]) : s.startsWith('urg') ? 1 : (s.startsWith('med') || s.startsWith('alt')) ? 3 : (s.startsWith('baix') || s.startsWith('norm')) ? 5 : null;
-  let label = String(t).replace(/\s*\(.*?\)\s*/g, '').trim();
-  if (/^m[eé]di/i.test(label)) label = 'Média';
-  return { label, sla };
 }
 const cadencia = sla => sla == null ? null : sla <= 1 ? 1 : sla <= 3 ? 2 : 5; // dias úteis entre atualizações
 
@@ -107,14 +86,7 @@ function normalize(t, hoje) {
   const internas = (t.actions || []).filter(a => a.type === 1).map(a => a.createdDate).filter(Boolean).sort();
   const ultimaInterna = internas.length ? sysDate(internas[internas.length - 1]) : null;
   const ultimaAtualizacao = sysDate(t.lastUpdate);
-  const prazo = ini && pr.sla != null ? addBD(ini, pr.sla) : null;
-
-  let situacao = 'sem_dados', duDecorridos = null;
-  const datasOk = ini && ini <= hoje && !(fim && fim < ini); // data no futuro ou conclusão antes da escalação: não dá para medir o SLA
-  if (ini && pr.sla != null && datasOk) {
-    if (concluida && fim) { duDecorridos = bdBetween(ini, fim); situacao = duDecorridos <= pr.sla ? 'dentro' : 'fora'; }
-    else if (!concluida) { duDecorridos = bdBetween(ini, hoje); situacao = hoje > prazo ? 'vencida' : hoje === prazo ? 'vence_hoje' : 'no_prazo'; }
-  }
+  const { prazo, situacao, duDecorridos } = calcularSla({ ini, fim, sla: pr.sla, concluida, hoje });
   const refAtualizacao = t._comAcoes ? ultimaInterna : ultimaAtualizacao;
   const cad = cadencia(pr.sla);
   const desatualizada = !concluida && cad != null && (refAtualizacao ? bdBetween(refAtualizacao, hoje) > cad : true);
